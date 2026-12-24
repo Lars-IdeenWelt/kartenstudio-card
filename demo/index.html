@@ -1,0 +1,71 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Kartenstudio Demo</title>
+<meta name="claude:search" content="Demo eines Drag-and-drop-Editors für Home-Assistant-Dashboard-Karten. Man bedient einen Wohnungsgrundriss mit Lichtern, Reglern und Messwerten und öffnet den Editor, um Elemente frei zu verschieben, zu vergrößern und einzufärben. Alle Geräte sind simuliert.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--primary-color:light-dark(#0b7a75,#3cc4bb);--accent-color:#ff9800;--text-primary-color:light-dark(#fff,#062321);--primary-text-color:light-dark(#16211f,#e9f1ef);--secondary-text-color:light-dark(#5a6966,#9db0ac);
+--primary-background-color:light-dark(#dfe9e6,#0f1817);--card-background-color:light-dark(#fff,#182422);--secondary-background-color:light-dark(#e8efed,#243431);--divider-color:light-dark(#0002,#fff2);--state-light-active-color:#ffb300}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--primary-background-color);color:var(--primary-text-color);font:16px/1.5 Roboto,system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:20px 16px 40px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}h1{font-size:32px;line-height:1.05;margin:0;font-weight:500}
+.top div{display:flex;gap:8px;flex-wrap:wrap}.top button{font:inherit;font-weight:500;min-height:46px;padding:0 18px;border-radius:12px;border:1px solid var(--divider-color);background:var(--card-background-color);color:inherit;cursor:pointer}
+.top .pri{background:var(--primary-color);border-color:var(--primary-color);color:var(--text-primary-color)}button:focus-visible{outline:3px solid var(--accent-color);outline-offset:2px}
+ha-card{background:var(--card-background-color);border-radius:16px}ha-icon{display:inline-grid;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px)}p{color:var(--secondary-text-color);max-width:68ch;font-size:15px}#msg{min-height:1.5em;margin:12px 0 0;color:var(--primary-text-color)}
+</style></head><body><main>
+<div class="top"><h1>Kartenstudio</h1><div><button id="reset" type="button">Zurücksetzen</button><button id="edit" class="pri" type="button">Editor öffnen</button></div></div>
+<kartenstudio-card id="card"></kartenstudio-card><p id="msg" role="status"></p>
+<p>Alle Geräte hier sind simuliert. „HA-Karte“ und Bild-Upload funktionieren erst in deinem Home Assistant. Dein Entwurf bleibt nur in diesem Browser gespeichert; über „Import / Export“ im Editor kannst du ihn als YAML mitnehmen.</p>
+</main>
+<script>
+{
+const ICON={};let ready;window.iconsReady=new Promise(r=>ready=r);window.setIcons=m=>{Object.assign(ICON,m);ready()};
+const key=n=>'mdi'+n.slice(4).split('-').map(s=>s[0]?s[0].toUpperCase()+s.slice(1):'').join('');
+customElements.define('ha-icon',class extends HTMLElement{static observedAttributes=['icon'];set icon(v){v!==this.getAttribute('icon')&&this.setAttribute('icon',v||'')}get icon(){return this.getAttribute('icon')}
+connectedCallback(){this.draw();iconsReady.then(()=>this.draw())}attributeChangedCallback(){this.draw()}
+draw(){this.root??=this.attachShadow({mode:'open'});const d=ICON[key(this.getAttribute('icon')||'')]||'';this.root.innerHTML='<style>:host{display:inline-grid;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px)}svg{width:100%;height:100%;fill:currentColor}</style><svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>'}});
+customElements.define('ha-card',class extends HTMLElement{connectedCallback(){this.style.background||='var(--card-background-color)';this.style.borderRadius='16px'}});
+}
+</script>
+<script src="kartenstudio-card.js"></script>
+<script type="module">import("https://cdn.jsdelivr.net/npm/@mdi/js@7.4.47/mdi.js").then(setIcons).catch(()=>{})</script>
+<script>
+{
+const now=()=>new Date().toISOString(),S={},add=(id,state,name,a={})=>S[id]={entity_id:id,state:String(state),attributes:{friendly_name:name,...a},last_updated:now()};
+add('light.wohnzimmer','on','Wohnzimmer',{brightness:190});add('light.kueche','off','Küche',{brightness:255});add('light.schlafzimmer','off','Schlafzimmer',{brightness:120});add('light.bad','on','Bad',{brightness:255});add('light.flur','off','Flur');
+add('switch.kaffeemaschine','off','Kaffeemaschine');add('cover.wohnzimmer','open','Rollladen',{current_position:70});add('lock.haustuer','locked','Haustür');add('binary_sensor.fenster_bad','on','Fenster Bad');
+add('sensor.temperatur_wohnzimmer',21.6,'Wohnzimmer',{unit_of_measurement:'°C',device_class:'temperature'});add('sensor.temperatur_aussen',4.2,'Außen',{unit_of_measurement:'°C',device_class:'temperature'});
+add('sensor.feuchte_bad',63,'Feuchte Bad',{unit_of_measurement:'%'});add('sensor.leistung',742,'Verbrauch',{unit_of_measurement:'W'});add('sensor.hausakku',68,'Hausakku',{unit_of_measurement:'%'});add('input_number.wunschtemperatur',21,'Wunschtemperatur',{min:16,max:26,step:.5,unit_of_measurement:'°C'});add('sun.sun','below_horizon','Sonne');
+const DE={on:'An',off:'Aus',open:'Offen',closed:'Geschlossen',locked:'Verriegelt',unlocked:'Entriegelt',above_horizon:'Über dem Horizont',below_horizon:'Unter dem Horizont'};
+const card=document.getElementById('card'),msg=document.getElementById('msg');let hass,editor;
+const say=t=>{msg.textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>msg.textContent='',4000)};
+const push=()=>{hass={states:{...S},locale:base.locale,formatEntityState:base.fmt,callService:base.call,callWS:base.ws};card.hass=hass;if(editor?.isConnected)editor.hass=hass};
+const set=(id,state,a={})=>{const o=S[id];if(o)S[id]={...o,state:String(state),attributes:{...o.attributes,...a},last_updated:now()}};
+const base={locale:{language:'de'},fmt:s=>(isFinite(+s.state)?(+s.state).toLocaleString('de'):DE[s.state]||s.state)+(s.attributes.unit_of_measurement?' '+s.attributes.unit_of_measurement:''),
+async call(d,srv,data={},target){const id=data?.entity_id||target?.entity_id,o=S[id];if(!o)return;const flip={on:'off',off:'on',open:'closed',closed:'open',locked:'unlocked',unlocked:'locked'};
+if(srv==='toggle'){const n=flip[o.state]||o.state;set(id,n,id.startsWith('cover')?{current_position:n==='open'?100:0}:{})}else if(srv==='turn_on')set(id,'on',data.brightness_pct?{brightness:data.brightness_pct*2.55}:{});else if(srv==='turn_off')set(id,'off');else if(srv==='set_cover_position')set(id,data.position>0?'open':'closed',{current_position:data.position});else if(srv==='set_value')set(id,data.value);else if(/^(un)?lock$/.test(srv))set(id,srv+'ed');push()},
+async ws(m){const id=m.entity_ids[0],t0=Date.parse(m.start_time)/1000,n=96,e=Date.parse(m.end_time)/1000,v=+S[id]?.state;return{[id]:isFinite(v)?Array.from({length:n},(_,i)=>({lu:t0+(e-t0)*i/n,s:String((v*(1+.18*Math.sin((i-n)/13)+.05*Math.sin(i*1.7)-.05*Math.sin(n*1.7))).toFixed(1))})):[]}}};
+const plan='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 440"><g fill="#8aa7a11c"><path d="M12 12h576v416H12z"/></g><g fill="none" stroke="#78918c" stroke-width="9" stroke-linecap="square"><path d="M60 12H12v416h230M320 428h268V300M588 210V12H400M290 12H180M350 12v90M350 160v80h70M480 240h108M12 270h90M165 270h185v45M350 380v48"/></g><g fill="none" stroke="#9fc9d6" stroke-width="4"><path d="M60 12h120M290 12h110M588 210v90"/></g><g fill="none" stroke="#78918c99" stroke-width="2"><rect x="40" y="150" width="70" height="95" rx="8"/><path d="M40 172h20v52H40M150 175h60v48h-60zM372 34h200v38H372M520 34v38M445 53m-11 0a11 11 0 1 0 22 0a11 11 0 1 0-22 0"/><rect x="40" y="315" width="110" height="90" rx="6"/><path d="M40 335h32v52H40M72 315v90"/><rect x="495" y="345" width="75" height="65" rx="22"/><circle cx="395" cy="400" r="14"/><path d="M242 428a78 78 0 0 1 78-78v78M102 270a63 63 0 0 0 63 63v-63"/></g></svg>`);
+const L=(id,e,x,y)=>({id,type:'icon',entity:e,icon:'mdi:lightbulb-outline',icon_active:'mdi:lightbulb-on',x,y,w:54,h:54,style:{radius:27,padding:9,background:'var(--secondary-background-color)'},active_style:{background:'#ffb30040'}});
+const glow=(id,e,x,y,w,h)=>({id,type:'shape',shape:'ellipse',x,y,w,h,style:{background:'radial-gradient(closest-side,#ffc83d66,#ffc83d00)'},visible:{entity:e,op:'==',value:'on'},locked:true,name:'Lichtschein'});
+const start={type:'custom:kartenstudio-card',width:960,height:480,widgets:[
+{id:'plan',type:'image',src:plan,x:20,y:20,w:600,h:440,locked:true,name:'Grundriss'},
+glow('g1','light.wohnzimmer',50,30,320,260),glow('g2','light.kueche',360,30,250,230),glow('g3','light.schlafzimmer',30,280,330,180),glow('g4','light.bad',370,260,240,200),
+L('l1','light.wohnzimmer',185,105),L('l2','light.kueche',455,125),L('l3','light.schlafzimmer',205,315),L('l4','light.bad',450,320),
+{id:'t1',type:'text',text:'Wohnzimmer {sensor.temperatur_wohnzimmer}',x:135,y:164,w:180,h:24,style:{font_size:15,align:'center'}},
+{id:'t2',type:'text',text:'Bad {sensor.feuchte_bad}',x:405,y:290,w:140,h:24,style:{font_size:15,align:'center'}},
+{id:'uhr',type:'clock',x:650,y:16,w:160,h:62,style:{font_size:54,font_weight:300}},{id:'dat',type:'clock',format:'long',x:652,y:82,w:225,h:24,style:{font_size:16}},
+{id:'aus',type:'value',entity:'sensor.temperatur_aussen',x:850,y:18,w:90,h:60,style:{font_size:26,align:'right'}},
+{id:'ga',type:'gauge',entity:'sensor.leistung',min:0,max:2500,x:644,y:120,w:150,h:134,style:{font_size:20},thresholds:[{value:0,color:'#26a69a'},{value:1000,color:'#ff9800'},{value:2000,color:'#f44336'}]},
+{id:'ch',type:'chart',entity:'sensor.leistung',x:810,y:126,w:130,h:112,show_range:false},
+{id:'r1',type:'text',text:'Helligkeit',x:650,y:264,w:130,h:20,style:{font_size:13}},{id:'s1',type:'slider',entity:'light.wohnzimmer',x:650,y:284,w:290,h:38,style:{radius:12}},
+{id:'r2',type:'text',text:'Rollladen',x:650,y:330,w:130,h:20,style:{font_size:13}},{id:'s2',type:'slider',entity:'cover.wohnzimmer',x:650,y:350,w:290,h:38,style:{radius:12}},
+{id:'b1',type:'button',entity:'switch.kaffeemaschine',icon:'mdi:coffee',label:'Kaffee',horizontal:true,icon_size:24,x:650,y:402,w:152,h:56,style:{radius:14,font_size:13,background:'var(--secondary-background-color)'}},
+{id:'b2',type:'button',entity:'lock.haustuer',icon:'mdi:lock',icon_active:'mdi:lock-open-variant',horizontal:true,icon_size:24,x:812,y:402,w:128,h:56,style:{radius:14,font_size:13,background:'var(--secondary-background-color)'}}]};
+let cfg=start;try{cfg=JSON.parse(localStorage.getItem('vis-demo'))||start}catch{}
+const show=c=>{cfg=c;card.setConfig(c)};try{show(cfg)}catch{show(start)}push();
+card.addEventListener('hass-action',e=>{const c=e.detail.config,a=c[e.detail.action+'_action'];if(a.action==='toggle')base.call('homeassistant','toggle',{entity_id:c.entity});else if(a.action==='perform-action')base.call(...(a.perform_action||'.').split('.'),a.data,a.target);else say(a.action==='more-info'?'In Home Assistant öffnen sich hier die Details zu „'+(S[c.entity]?.attributes.friendly_name||'')+'“.':'In Home Assistant wird hier gewechselt zu '+(a.navigation_path||a.url_path||'…'))});
+document.getElementById('edit').onclick=()=>{editor=document.createElement('kartenstudio-overlay');editor.open(cfg,hass,c=>{show(c);try{localStorage.setItem('vis-demo',JSON.stringify(c))}catch{}say('Übernommen.')})};
+document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('vis-demo')}catch{}show(start);say('Ausgangszustand wiederhergestellt.')};
+setInterval(()=>{set('sensor.leistung',Math.max(180,Math.round(+S['sensor.leistung'].state+(Math.random()-.5)*160)));push()},4000);
+}
+</script></body></html>
