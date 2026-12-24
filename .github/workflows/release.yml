@@ -1,7 +1,7 @@
 name: Release
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
 permissions:
   contents: write
 jobs:
@@ -13,6 +13,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci && npm run build
-      - run: gh release create "$GITHUB_REF_NAME" dist/kartenstudio-card.js --title "$GITHUB_REF_NAME" --generate-notes
+      - run: gh release upload "$TAG" dist/kartenstudio-card.js --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}

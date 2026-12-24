@@ -64,4 +64,4 @@ npm install
 npm run build   # danach dist/kartenstudio-card.js nach demo/ kopieren, um die Demo zu öffnen
 ```
 
-Neue Version veröffentlichen: Version in `package.json` erhöhen, bauen, committen, dann `git tag v1.0.1 && git push origin v1.0.1`. Das Release entsteht automatisch.
+Neue Version veröffentlichen: Version in `package.json` erhöhen, bauen, nach `main` pushen und auf GitHub ein Release mit neuem Tag (z. B. `v1.0.1`) anlegen. Die Kartendatei wird automatisch angehängt.
