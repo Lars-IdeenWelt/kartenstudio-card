@@ -3,6 +3,14 @@
 Eine Dashboard-Karte, die du komplett frei per Drag-and-drop gestaltest.
 Der Editor öffnet sich im Vollbild direkt aus Home Assistant. Gespeichert wird alles in deinem Dashboard.
 
+![Fertige Karte: Wohnungsgrundriss mit schaltbaren Lichtern, Uhr, Verbrauch und Reglern](https://raw.githubusercontent.com/Lars-IdeenWelt/kartenstudio-card/main/docs/karte.png)
+
+*Eine fertige Karte mit Grundriss, Lichtern, Messwerten und Reglern (Beispieldaten).*
+
+![Der Editor: links die Elemente, in der Mitte die Karte, rechts die Eigenschaften](https://raw.githubusercontent.com/Lars-IdeenWelt/kartenstudio-card/main/docs/editor.png)
+
+*Der Editor: links Elemente auf die Karte ziehen, rechts Inhalt, Position und Aussehen einstellen.*
+
 ## Installation
 
 ### Über HACS (empfohlen)
