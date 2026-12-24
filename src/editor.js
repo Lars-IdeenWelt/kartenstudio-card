@@ -86,6 +86,8 @@ export class Kartenstudio extends HTMLElement {
     const dis = { undo: this.pos === 0, redo: this.pos === this.history.length - 1, sel: !n, three: n < 3 };
     for (const el of this.dlg.querySelectorAll("header [data-b]")) if (el.dataset.b in dis) el.disabled = dis[el.dataset.b] || !!this.preview;
     this.dlg.querySelector('[data-b="snap"]').classList.toggle("act", this.prefs.snap);
+    // Wurde das fokussierte Feld entfernt, sonst gehen Tastenkürzel ins Leere
+    if (!this._modal && !this.shadowRoot.activeElement) this.dlg.focus({ preventScroll: true });
   }
   commit(props = false) {
     const s = JSON.stringify(this.cfg);
@@ -303,7 +305,7 @@ export class Kartenstudio extends HTMLElement {
     const n = { id: uid(), ...w, x: this._snapVal(clamp(x, -w.w / 2, c.width - w.w / 2)), y: this._snapVal(clamp(y, -w.h / 2, c.height - w.h / 2)) };
     c.widgets.push(n); this.sel = new Set([n.id]); this.left.classList.remove("open"); this.commit(true); this.dlg.focus({ preventScroll: true });
   }
-  del() { const n = this.selected.length; if (!n) return; this.cfg.widgets = this.cfg.widgets.filter((w) => !this.sel.has(w.id)); this.sel.clear(); this.commit(true); this.say(n === 1 ? "Element gelöscht" : n + " Elemente gelöscht"); }
+  del() { const n = this.selected.length; if (!n) return; this.cfg.widgets = this.cfg.widgets.filter((w) => !this.sel.has(w.id)); this.sel.clear(); this.commit(true); this.say(n === 1 ? "Element gelöscht. Rückgängig mit Strg+Z oder dem Pfeil oben." : n + " Elemente gelöscht"); }
   _insert(list, d) { const c = clone(list).map((w) => ({ ...w, id: uid(), x: w.x + d, y: w.y + d })); this.cfg.widgets.push(...c); this.sel = new Set(c.map((w) => w.id)); this.commit(true); }
   duplicate() { if (this.sel.size) this._insert(this.selected, 10); }
   align(m) {
@@ -368,6 +370,7 @@ export class Kartenstudio extends HTMLElement {
       const row = h("div.layer" + (this.sel.has(w.id) ? ".act" : ""), { "data-id": w.id },
         h("button.nm", { type: "button", onclick: (e) => { if (this._ldrag) return; if (e.shiftKey || e.ctrlKey || e.metaKey) { this.sel.has(w.id) ? this.sel.delete(w.id) : this.sel.add(w.id); this.refresh(true); } else this.select([w.id]); } }, icon(WIDGETS[w.type]?.icon || "mdi:help"), h("span", { textContent: name(w) })),
         h("button.ib", { type: "button", title: w.locked ? "Entsperren" : "Sperren", onclick: () => { if (w.locked) delete w.locked; else w.locked = true; this.commit(true); } }, icon(w.locked ? "mdi:lock" : "mdi:lock-open-variant-outline")),
+        h("button.ib.danger", { type: "button", title: "Löschen", onclick: () => { this.sel = new Set([w.id]); this.del(); } }, icon("mdi:delete-outline")),
         h("i.grip", { title: "Reihenfolge ziehen" }, icon("mdi:drag")));
       row.querySelector(".grip").addEventListener("pointerdown", (e) => {
         e.preventDefault(); const list = row.parentNode; row.classList.add("drag"); this.dlg.classList.add("busy");
@@ -400,9 +403,13 @@ export class Kartenstudio extends HTMLElement {
   _props() {
     const ws = this.selected, top = this.right.scrollTop; let out;
     if (!ws.length) out = this._pageProps();
-    else if (ws.length > 1) out = [h("h2", { textContent: ws.length + " Elemente ausgewählt" }), h("p.tip", { textContent: "Änderungen gelten für alle ausgewählten Elemente." }), this._styleProps(ws)];
+    else if (ws.length > 1) out = [h("h2", { textContent: ws.length + " Elemente ausgewählt" }), this._quick(ws.length), h("p.tip", { textContent: "Änderungen gelten für alle ausgewählten Elemente." }), this._styleProps(ws)];
     else out = this._widgetProps(ws[0]);
     this.right.replaceChildren(...out); this.right.scrollTop = this._last === ws[0]?.id ? top : 0; this._last = ws[0]?.id;
+  }
+  _quick(n) {
+    return h("div.quick", {}, h("button.btn2", { type: "button", onclick: () => this.duplicate() }, icon("mdi:content-copy"), h("span", { textContent: "Duplizieren" })),
+      h("button.btn2.danger", { type: "button", onclick: () => this.del() }, icon("mdi:delete-outline"), h("span", { textContent: n > 1 ? `${n} löschen` : "Löschen" })));
   }
   _pageProps() {
     const c = [this.cfg];
@@ -450,7 +457,7 @@ export class Kartenstudio extends HTMLElement {
   }
   _widgetProps(w) {
     const d = WIDGETS[w.type] || { name: w.type, fields: [] }, one = [w], n = (k, l, o) => this._f([k, l, "number", { req: true, ...o }], one);
-    return [h("h2", {}, icon(d.icon || "mdi:help"), h("span", { textContent: d.name })),
+    return [h("h2", {}, icon(d.icon || "mdi:help"), h("span", { textContent: d.name })), this._quick(1),
       this._sect("Inhalt", [d.entity ? this._f(["entity", "Entität", "entity"], one, null, true) : null, ...d.fields.map((f) => this._f(f, one))]),
       this._sect("Position", [n("x", "Links"), n("y", "Oben"), n("w", "Breite", { min: 1 }), n("h", "Höhe", { min: 1 }), this._f(["rotation", "Drehung °", "number", { min: -360, max: 360, ph: "0" }], one), this._f(["locked", "Gesperrt", "bool"], one, null, true)]),
       this._styleProps(one),

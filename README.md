@@ -21,7 +21,7 @@ HACS trägt die Ressource selbst ein und meldet neue Versionen.
 ### Ohne HACS
 
 1. `kartenstudio-card.js` aus dem [neuesten Release](https://github.com/Lars-IdeenWelt/kartenstudio-card/releases/latest) nach `/config/www/` kopieren (Ordner `www` anlegen, falls er fehlt, und Home Assistant danach einmal neu starten).
-2. **Einstellungen → Dashboards → ⋮ → Ressourcen → Ressource hinzufügen**: URL `/local/kartenstudio-card.js?v=1.0.0`, Typ **JavaScript-Modul**. Fehlt „Ressourcen“, im Profil den erweiterten Modus einschalten.
+2. **Einstellungen → Dashboards → ⋮ → Ressourcen → Ressource hinzufügen**: URL `/local/kartenstudio-card.js?v=1.0.1`, Typ **JavaScript-Modul**. Fehlt „Ressourcen“, im Profil den erweiterten Modus einschalten.
 3. Browser neu laden (Strg+F5). Bei Updates die Datei ersetzen und die Zahl hinter `?v=` erhöhen.
 
 ## Benutzen
@@ -51,6 +51,10 @@ Funktioniert in Text, Beschriftung, HTML und Bild-Adresse:
 | `{sensor.leistung;/1000;round(2)}` | Rechnen (`* / + -`) und runden |
 | `{binary_sensor.tuer;map(on=offen,off=zu)}` | Zustände übersetzen |
 | `{sensor.x;time}` `;date` `;upper` `;lower` `;unit` `;raw` | Uhrzeit, Datum, Schreibweise, Einheit anhängen, Rohwert |
+
+### Element löschen
+
+Element anklicken und rechts auf **Löschen** tippen (am Handy zuerst das Regler-Symbol oben rechts), oder im Reiter **Ebenen** auf den Papierkorb.
 
 ### Tastenkürzel
 
